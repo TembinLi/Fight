@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>火柴人特写 · Telegram iPhone 震动实验室</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --surface: #151720;
+      --surface-2: #1d202d;
+      --border: #2a2e3f;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ef4444;
+      --accent-glow: rgba(239, 68, 68, 0.35);
+      --amber: #f59e0b;
+      --cyan: #22d3ee;
+      --green: #10b981;
+      --radius: 14px;
+    }
+
+    body.juice-mode {
+      --accent: #22d3ee;
+      --accent-glow: rgba(34, 211, 238, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    .badge.active {
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .badge.active .dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .toggles {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.95);
+    }
+
+    .chip-btn.on {
+      border-color: var(--accent);
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    body.juice-mode .chip-btn.on {
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    /* Stage Canvas */
+    .stage-card {
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #1d1f2b 0%, #0f1017 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      height: 186px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .stage-card.flash {
+      border-color: var(--accent);
+      box-shadow: 0 0 24px var(--accent-glow);
+    }
+
+    #stageCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .stage-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(11, 12, 16, 0.72);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pulse-readout {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      background: rgba(11, 12, 16, 0.78);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Section Card */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .section-head span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Combo Grid */
+    .combo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .combo-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .combo-btn:active,
+    .combo-btn.playing {
+      transform: scale(0.97);
+      border-color: var(--accent);
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    body.juice-mode .combo-btn:active,
+    body.juice-mode .combo-btn.playing {
+      background: rgba(34, 211, 238, 0.16);
+    }
+
+    .combo-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .combo-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .combo-meta {
+      margin-top: 2px;
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      opacity: 0.9;
+    }
+
+    /* Continuous Lab */
+    .lab-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .type-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .pill.selected {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    body.juice-mode .pill.selected {
+      background: rgba(34, 211, 238, 0.18);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-label strong {
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .lab-actions {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .primary-btn, .secondary-btn {
+      padding: 13px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    body.juice-mode .primary-btn {
+      color: #071318;
+    }
+
+    .primary-btn:active,
+    .primary-btn.holding {
+      transform: scale(0.97);
+      filter: brightness(1.1);
+    }
+
+    .secondary-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+      border-color: var(--accent);
+    }
+
+    /* Raw 9 Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .preset-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: transform 0.07s ease, border-color 0.12s ease;
+    }
+
+    .preset-btn:active {
+      transform: scale(0.94);
+      border-color: var(--accent);
+    }
+
+    .preset-name {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .preset-sub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* Log Strip */
+    .log-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .log-strip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stop-mini {
+      flex-shrink: 0;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>火柴人震动实验室</h1>
+        <div id="envBadge" class="badge">
+          <span class="dot"></span>
+          <span id="envText">检测环境中...</span>
+        </div>
+      </div>
+      <div class="toggles">
+        <button id="soundToggle" class="chip-btn on" type="button">🔊 音效</button>
+        <button id="modeToggle" class="chip-btn" type="button">🩸 血浆</button>
+      </div>
+    </header>
+
+    <section class="stage-card" id="stageCard" aria-label="特写视觉与震动波形预览">
+      <canvas id="stageCanvas"></canvas>
+      <div class="stage-hud">
+        <span class="stage-label" id="stageLabel">待命中 · 点击下方按钮测试</span>
+        <span class="pulse-readout" id="pulseReadout">IDLE</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>特写震动连招（模拟持续质感）</h2>
+        <span>推荐 iPhone 实测</span>
+      </div>
+      <div class="combo-grid" id="comboGrid">
+        <button class="combo-btn" type="button" data-combo="boneSnap">
+          <span class="combo-title">🦴 碎骨特写</span>
+          <span class="combo-desc">重击切入 → 脆裂双震 → 余震喷溅 → 三连终结</span>
+          <span class="combo-meta">heavy · rigid×2 · soft×3 · error</span>
+        </button>
+        <button class="combo-btn" type="button" data-combo="arterySpray">
+          <span class="combo-title">🩸 动脉喷溅</span>
+          <span class="combo-desc">65ms 高频脉冲模拟持续喷射与心跳搏动</span>
+          <span class="combo-meta">medium · soft/light ×9 (65ms)</span>
+        </button>
+        <button class="combo-btn" type="button" data-combo="chainsaw">
+          <span class="combo-title">🪚 持续锯切</span>
+          <span class="combo-desc">55ms 交替硬脆齿轮震动 + 重锤收尾</span>
+          <span class="combo-meta">rigid/selection ×12 (55ms) · heavy</span>
+        </button>
+        <button class="combo-btn" type="button" data-combo="finisher">
+          <span class="combo-title">💥 处决慢动作</span>
+          <span class="combo-desc">蓄力心跳加速 → 顿帧重击 → 粉碎三连震</span>
+          <span class="combo-meta">accel ticks → heavy · rigid · error</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>持续震动频率调参器</h2>
+        <span>测 iPhone 连发极限</span>
+      </div>
+      <div class="lab-controls">
+        <div class="type-pills" id="labPills">
+          <button class="pill selected" type="button" data-haptic="rigid">rigid 硬脆</button>
+          <button class="pill" type="button" data-haptic="heavy">heavy 重击</button>
+          <button class="pill" type="button" data-haptic="medium">medium 中</button>
+          <button class="pill" type="button" data-haptic="light">light 轻</button>
+          <button class="pill" type="button" data-haptic="soft">soft 软闷</button>
+          <button class="pill" type="button" data-haptic="selection">selection 齿轮</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>连发间隔（越低越密，低于 50ms 易吞帧）</span>
+            <strong id="intervalVal">65 ms</strong>
+          </div>
+          <input id="intervalSlider" type="range" min="30" max="200" step="5" value="65" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>单次连发总时长</span>
+            <strong id="durationVal">600 ms</strong>
+          </div>
+          <input id="durationSlider" type="range" min="200" max="1500" step="50" value="600" />
+        </div>
+
+        <div class="lab-actions">
+          <button id="holdBuzzBtn" class="primary-btn" type="button">按住持续震动</button>
+          <button id="burstBtn" class="secondary-btn" type="button">按设定播放</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>9 个原生单次积木</h2>
+        <span>对比单点手感</span>
+      </div>
+      <div class="preset-grid" id="presetGrid">
+        <button class="preset-btn" type="button" data-single="light">
+          <span class="preset-name">light</span>
+          <span class="preset-sub">轻点</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="medium">
+          <span class="preset-name">medium</span>
+          <span class="preset-sub">中击</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="heavy">
+          <span class="preset-name">heavy</span>
+          <span class="preset-sub">重锤</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="rigid">
+          <span class="preset-name">rigid</span>
+          <span class="preset-sub">硬脆骨裂</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="soft">
+          <span class="preset-name">soft</span>
+          <span class="preset-sub">软闷砸肉</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="selection">
+          <span class="preset-name">selection</span>
+          <span class="preset-sub">极轻齿轮</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="success">
+          <span class="preset-name">success</span>
+          <span class="preset-sub">轻快双震</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="warning">
+          <span class="preset-name">warning</span>
+          <span class="preset-sub">警告双震</span>
+        </button>
+        <button class="preset-btn" type="button" data-single="error">
+          <span class="preset-name">error</span>
+          <span class="preset-sub">急促三连</span>
+        </button>
+      </div>
+    </section>
+
+    <footer class="log-strip">
+      <span id="logText">就绪：点击任意连招或积木开始</span>
+      <button id="stopBtn" class="stop-mini" type="button">停止</button>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const isRealTMA = Boolean(tg && tg.platform && tg.platform !== 'unknown');
+
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+        } catch (_) {}
+      }
+
+      // DOM refs
+      const envBadge = document.getElementById('envBadge');
+      const envText = document.getElementById('envText');
+      const soundToggle = document.getElementById('soundToggle');
+      const modeToggle = document.getElementById('modeToggle');
+      const stageCard = document.getElementById('stageCard');
+      const stageCanvas = document.getElementById('stageCanvas');
+      const stageLabel = document.getElementById('stageLabel');
+      const pulseReadout = document.getElementById('pulseReadout');
+      const comboGrid = document.getElementById('comboGrid');
+      const labPills = document.getElementById('labPills');
+      const intervalSlider = document.getElementById('intervalSlider');
+      const durationSlider = document.getElementById('durationSlider');
+      const intervalVal = document.getElementById('intervalVal');
+      const durationVal = document.getElementById('durationVal');
+      const holdBuzzBtn = document.getElementById('holdBuzzBtn');
+      const burstBtn = document.getElementById('burstBtn');
+      const presetGrid = document.getElementById('presetGrid');
+      const logText = document.getElementById('logText');
+      const stopBtn = document.getElementById('stopBtn');
+
+      // Environment badge
+      if (isRealTMA) {
+        envBadge.classList.add('active');
+        envText.textContent = `Telegram Mini App · ${tg.platform.toUpperCase()}`;
+      } else {
+        envText.textContent = '普通浏览器预览（在 Telegram Bot 内打开触发真震动）';
+      }
+
+      // App state
+      const state = {
+        soundOn: true,
+        juiceMode: false,
+        labHaptic: 'rigid',
+        intervalMs: 65,
+        durationMs: 600,
+        activeTimers: [],
+        holdTimer: null,
+        pulseCount: 0,
+        // Visual stage state
+        zoom: 1,
+        targetZoom: 1,
+        shake: 0,
+        hitFlash: 0,
+        boneCrack: 0,
+        particles: [],
+        waveBars: new Array(36).fill(0)
+      };
+
+      // Synthesized Web Audio FX (unlocks on first tap)
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!state.soundOn) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSynth(type) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'heavy' || type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (type === 'rigid') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.055);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } else if (type === 'soft' || type === 'medium') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.07);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          osc.start(now);
+          osc.stop(now + 0.045);
+        }
+      }
+
+      // Core haptic trigger
+      const STRENGTH_MAP = {
+        selection: 0.28,
+        light: 0.4,
+        soft: 0.55,
+        medium: 0.68,
+        rigid: 0.85,
+        heavy: 1.0,
+        success: 0.62,
+        warning: 0.78,
+        error: 1.0
+      };
+
+      function fireHaptic(kind, opts = {}) {
+        const hf = tg && tg.HapticFeedback ? tg.HapticFeedback : null;
+        if (hf) {
+          try {
+            if (kind === 'selection') {
+              hf.selectionChanged();
+            } else if (kind === 'success' || kind === 'warning' || kind === 'error') {
+              hf.notificationOccurred(kind);
+            } else {
+              hf.impactOccurred(kind);
+            }
+          } catch (_) {}
+        }
+
+        playSynth(kind);
+        state.pulseCount += 1;
+        const amp = STRENGTH_MAP[kind] || 0.6;
+        state.waveBars.push(amp);
+        if (state.waveBars.length > 36) state.waveBars.shift();
+
+        state.shake = Math.max(state.shake, amp * (opts.big ? 12 : 6));
+        state.hitFlash = Math.max(state.hitFlash, amp * 0.85);
+        if (kind === 'rigid' || kind === 'heavy' || kind === 'error') {
+          state.boneCrack = 1;
+        }
+        spawnParticles(Math.round(amp * (opts.big ? 16 : 7)), amp);
+
+        pulseReadout.textContent = `${kind.toUpperCase()} #${state.pulseCount}`;
+        logText.textContent = `触发 HapticFeedback → ${kind} (${new Date().toLocaleTimeString('zh-CN', { hour12: false })})`;
+
+        stageCard.classList.add('flash');
+        clearTimeout(stageCard._flashTimer);
+        stageCard._flashTimer = setTimeout(() => stageCard.classList.remove('flash'), 120);
+      }
+
+      function clearAllSequences() {
+        state.activeTimers.forEach((id) => clearTimeout(id));
+        state.activeTimers = [];
+        if (state.holdTimer) {
+          clearInterval(state.holdTimer);
+          state.holdTimer = null;
+        }
+        holdBuzzBtn.classList.remove('holding');
+        document.querySelectorAll('.combo-btn.playing').forEach((el) => el.classList.remove('playing'));
+        state.targetZoom = 1;
+      }
+
+      // Signature combos
+      const COMBOS = {
+        boneSnap: {
+          label: '🦴 碎骨特写 · X-RAY ZOOM',
+          zoom: 1.75,
+          steps: [
+            { t: 0, kind: 'heavy', big: true },
+            { t: 55, kind: 'rigid', big: true },
+            { t: 115, kind: 'rigid', big: true },
+            { t: 190, kind: 'soft' },
+            { t: 260, kind: 'soft' },
+            { t: 330, kind: 'light' },
+            { t: 430, kind: 'error', big: true }
+          ]
+        },
+        arterySpray: {
+          label: '🩸 动脉喷溅 · 65ms 连续脉冲',
+          zoom: 1.55,
+          steps: [
+            { t: 0, kind: 'medium', big: true },
+            { t: 65, kind: 'soft' },
+            { t: 130, kind: 'light' },
+            { t: 195, kind: 'soft' },
+            { t: 260, kind: 'light' },
+            { t: 325, kind: 'soft' },
+            { t: 390, kind: 'light' },
+            { t: 455, kind: 'soft' },
+            { t: 520, kind: 'light' },
+            { t: 585, kind: 'soft' }
+          ]
+        },
+        chainsaw: {
+          label: '🪚 持续锯切 · 55ms 齿轮硬震',
+          zoom: 1.65,
+          steps: Array.from({ length: 12 }, (_, i) => ({
+            t: i * 55,
+            kind: i % 2 === 0 ? 'rigid' : 'selection',
+            big: i % 4 === 0
+          })).concat([{ t: 700, kind: 'heavy', big: true }])
+        },
+        finisher: {
+          label: '💥 处决慢动作 · 蓄力收尾',
+          zoom: 1.9,
+          steps: [
+            { t: 0, kind: 'selection' },
+            { t: 140, kind: 'light' },
+            { t: 240, kind: 'medium' },
+            { t: 310, kind: 'rigid' },
+            { t: 410, kind: 'heavy', big: true },
+            { t: 480, kind: 'rigid', big: true },
+            { t: 570, kind: 'error', big: true }
+          ]
+        }
+      };
+
+      function runCombo(comboKey, btnEl) {
+        clearAllSequences();
+        const combo = COMBOS[comboKey];
+        if (!combo) return;
+
+        btnEl.classList.add('playing');
+        stageLabel.textContent = combo.label;
+        state.targetZoom = combo.zoom;
+
+        let maxT = 0;
+        combo.steps.forEach((step) => {
+          maxT = Math.max(maxT, step.t);
+          const id = setTimeout(() => {
+            fireHaptic(step.kind, { big: Boolean(step.big) });
+          }, step.t);
+          state.activeTimers.push(id);
+        });
+
+        const endId = setTimeout(() => {
+          btnEl.classList.remove('playing');
+          state.targetZoom = 1;
+          stageLabel.textContent = '特写结束 · 可继续点击测试';
+        }, maxT + 260);
+        state.activeTimers.push(endId);
+      }
+
+      // Event bindings
+      comboGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.combo-btn');
+        if (!btn) return;
+        runCombo(btn.dataset.combo, btn);
+      });
+
+      presetGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.preset-btn');
+        if (!btn) return;
+        clearAllSequences();
+        stageLabel.textContent = `单次积木 · ${btn.dataset.single}`;
+        fireHaptic(btn.dataset.single, { big: btn.dataset.single === 'heavy' || btn.dataset.single === 'error' });
+      });
+
+      labPills.addEventListener('click', (e) => {
+        const pill = e.target.closest('.pill');
+        if (!pill) return;
+        labPills.querySelectorAll('.pill').forEach((el) => el.classList.remove('selected'));
+        pill.classList.add('selected');
+        state.labHaptic = pill.dataset.haptic;
+        fireHaptic(state.labHaptic);
+      });
+
+      intervalSlider.addEventListener('input', () => {
+        state.intervalMs = Number(intervalSlider.value);
+        intervalVal.textContent = `${state.intervalMs} ms`;
+      });
+
+      durationSlider.addEventListener('input', () => {
+        state.durationMs = Number(durationSlider.value);
+        durationVal.textContent = `${state.durationMs} ms`;
+      });
+
+      burstBtn.addEventListener('click', () => {
+        clearAllSequences();
+        const count = Math.max(1, Math.floor(state.durationMs / state.intervalMs));
+        stageLabel.textContent = `连发测试 · ${state.labHaptic} × ${count} (${state.intervalMs}ms)`;
+        state.targetZoom = 1.5;
+
+        for (let i = 0; i < count; i++) {
+          const id = setTimeout(() => {
+            fireHaptic(state.labHaptic);
+          }, i * state.intervalMs);
+          state.activeTimers.push(id);
+        }
+
+        const endId = setTimeout(() => {
+          state.targetZoom = 1;
+          stageLabel.textContent = '连发完成 · 可微调间隔对比';
+        }, count * state.intervalMs + 180);
+        state.activeTimers.push(endId);
+      });
+
+      function startHoldBuzz(e) {
+        if (e) e.preventDefault();
+        clearAllSequences();
+        holdBuzzBtn.classList.add('holding');
+        stageLabel.textContent = `按住持续震动 · ${state.labHaptic} (${state.intervalMs}ms)`;
+        state.targetZoom = 1.6;
+        fireHaptic(state.labHaptic);
+        state.holdTimer = setInterval(() => {
+          fireHaptic(state.labHaptic);
+        }, state.intervalMs);
+      }
+
+      function stopHoldBuzz() {
+        if (!state.holdTimer) return;
+        clearInterval(state.holdTimer);
+        state.holdTimer = null;
+        holdBuzzBtn.classList.remove('holding');
+        state.targetZoom = 1;
+        stageLabel.textContent = '松手停止';
+      }
+
+      holdBuzzBtn.addEventListener('pointerdown', startHoldBuzz);
+      window.addEventListener('pointerup', stopHoldBuzz);
+      window.addEventListener('pointercancel', stopHoldBuzz);
+
+      soundToggle.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        soundToggle.classList.toggle('on', state.soundOn);
+        soundToggle.textContent = state.soundOn ? '🔊 音效' : '🔇 静音';
+      });
+
+      modeToggle.addEventListener('click', () => {
+        state.juiceMode = !state.juiceMode;
+        document.body.classList.toggle('juice-mode', state.juiceMode);
+        modeToggle.classList.toggle('on', state.juiceMode);
+        modeToggle.textContent = state.juiceMode ? '🧪 果汁' : '🩸 血浆';
+      });
+
+      stopBtn.addEventListener('click', () => {
+        clearAllSequences();
+        stageLabel.textContent = '已停止';
+        pulseReadout.textContent = 'STOPPED';
+      });
+
+      // Canvas Stage Renderer (Stickman + Close-up Zoom + Droplets + Haptic Waveform)
+      const ctx = stageCanvas.getContext('2d');
+      let cw = 300;
+      let ch = 186;
+
+      function resizeCanvas() {
+        const rect = stageCard.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(240, rect.width);
+        ch = Math.max(160, rect.height);
+        stageCanvas.width = Math.round(cw * dpr);
+        stageCanvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnParticles(count, amp) {
+        const cx = cw * 0.5;
+        const cy = ch * 0.48;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (1.8 + Math.random() * 4.5) * (0.6 + amp * 0.8);
+          state.particles.push({
+            x: cx + (Math.random() - 0.5) * 14,
+            y: cy + (Math.random() - 0.5) * 16,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.2,
+            r: 2 + Math.random() * 3.8,
+            life: 1
+          });
+        }
+        if (state.particles.length > 90) {
+          state.particles.splice(0, state.particles.length - 90);
+        }
+      }
+
+      function render() {
+        state.zoom += (state.targetZoom - state.zoom) * 0.16;
+        state.shake *= 0.82;
+        state.hitFlash *= 0.85;
+        state.boneCrack *= 0.9;
+
+        ctx.clearRect(0, 0, cw, ch);
+
+        const accent = state.juiceMode ? '#22d3ee' : '#ef4444';
+        const sx = (Math.random() - 0.5) * state.shake * 2;
+        const sy = (Math.random() - 0.5) * state.shake * 2;
+
+        // Subtle hit flash tint
+        if (state.hitFlash > 0.02) {
+          ctx.fillStyle = state.juiceMode
+            ? `rgba(34, 211, 238, ${state.hitFlash * 0.18})`
+            : `rgba(239, 68, 68, ${state.hitFlash * 0.22})`;
+          ctx.fillRect(0, 0, cw, ch);
+        }
+
+        // Draw stickman in center with camera zoom & shake
+        ctx.save();
+        ctx.translate(cw * 0.5 + sx, ch * 0.48 + sy);
+        ctx.scale(state.zoom, state.zoom);
+
+        // X-ray target circle during zoom
+        if (state.zoom > 1.1) {
+          ctx.beginPath();
+          ctx.arc(0, -4, 34, 0, Math.PI * 2);
+          ctx.strokeStyle = state.juiceMode ? 'rgba(34,211,238,0.45)' : 'rgba(239,68,68,0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Stickman body
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const recoil = state.shake * 0.6;
+        // Head
+        ctx.beginPath();
+        ctx.arc(recoil * 0.4, -26, 11, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Torso
+        ctx.beginPath();
+        ctx.moveTo(0, -15);
+        ctx.lineTo(-recoil * 0.3, 14);
+        ctx.stroke();
+
+        // Arms
+        ctx.beginPath();
+        ctx.moveTo(-18, -2 - recoil * 0.3);
+        ctx.lineTo(0, -8);
+        ctx.lineTo(18, -4 + recoil * 0.4);
+        ctx.stroke();
+
+        // Legs
+        ctx.beginPath();
+        ctx.moveTo(-13, 35);
+        ctx.lineTo(-recoil * 0.3, 14);
+        ctx.lineTo(14, 35);
+        ctx.stroke();
+
+        // Cartoon rib / bone crack highlight on impact
+        if (state.boneCrack > 0.08) {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-8, -6);
+          ctx.lineTo(2, -2);
+          ctx.lineTo(-4, 5);
+          ctx.lineTo(9, 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Droplet particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.18;
+          p.life -= 0.028;
+          if (p.life <= 0) {
+            state.particles.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Bottom haptic waveform bars
+        const barCount = state.waveBars.length;
+        const padX = 12;
+        const availW = cw - padX * 2;
+        const stepW = availW / barCount;
+        const baseY = ch - 10;
+
+        for (let i = 0; i < barCount; i++) {
+          state.waveBars[i] *= 0.965;
+          const v = state.waveBars[i];
+          const barH = Math.max(2, v * 34);
+          ctx.fillStyle = v > 0.2 ? accent : 'rgba(156, 163, 175, 0.25)';
+          ctx.fillRect(padX + i * stepW + 1, baseY - barH, Math.max(2, stepW - 3), barH);
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = function () {
+        resizeCanvas();
+        render();
+      };
+    })();
+  </script>
+</body>
+</html>
